@@ -1,0 +1,11 @@
+# catálogos da UFRN (~48 MB): baixe com codigo/baixar_catalogo.py
+dados/catalogo/*.csv
+# saída grande e regenerável
+resultados/dados_completos.csv
+__pycache__/
+*.pyc
+.venv/
+# arquivos auxiliares do LaTeX
+artigo/*.aux
+artigo/*.log
+artigo/*.out
