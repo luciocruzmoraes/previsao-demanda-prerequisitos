@@ -1,12 +1,37 @@
 [server]
 address = "localhost"
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false
 
-[theme]
-base = "light"
-primaryColor = "#2a78d6"
-
 [client]
 toolbarMode = "viewer"
+
+# Mesmas cores e fontes do site do portfólio
+[theme]
+base = "dark"
+primaryColor = "#78aefc"
+backgroundColor = "#0e1116"
+secondaryBackgroundColor = "#161b22"
+textColor = "#eef2f6"
+borderColor = "#2c3541"
+showWidgetBorder = true
+baseRadius = "8px"
+font = "Instrument Sans, sans-serif"
+headingFont = "Bricolage Grotesque, sans-serif"
+
+[[theme.fontFaces]]
+family = "Bricolage Grotesque"
+url = "app/static/BricolageGrotesque_700Bold.ttf"
+weight = 700
+
+[[theme.fontFaces]]
+family = "Instrument Sans"
+url = "app/static/InstrumentSans_400Regular.ttf"
+weight = 400
+
+[[theme.fontFaces]]
+family = "Instrument Sans"
+url = "app/static/InstrumentSans_600SemiBold.ttf"
+weight = 600

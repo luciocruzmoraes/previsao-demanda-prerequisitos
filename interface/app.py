@@ -6,10 +6,32 @@ import calculos as c
 
 
 st.set_page_config(page_title="Previsão de demanda de turmas", page_icon="📚", layout="wide")
-st.markdown("<style>.block-container{max-width:1100px;padding-top:3rem}</style>", unsafe_allow_html=True)
+# Cores do site do portfólio (site-portfolio/src/constants/theme.ts)
+SUPERFICIE, LINHA, TEXTO, SUAVE = "#161b22", "#2c3541", "#eef2f6", "#a6b1bf"
+AZUL, VERDE, NEUTRO = "#78aefc", "#3fa877", "#6b788a"
 
-# Cores legíveis no tema claro e no escuro, conferidas para daltonismo
-AZUL, LARANJA, VERDE, CINZA, TEXTO = "#2a78d6", "#eb6834", "#00997f", "#8f8e88", "#7b7b78"
+st.markdown(f"""<style>
+.block-container {{max-width: 1120px; padding-top: 3rem}}
+h1 {{font-size: clamp(2.2rem, 5vw, 3.4rem) !important; line-height: 1.1 !important; letter-spacing: -0.02em}}
+[data-testid="stMetric"], [class*="st-key-quadro"], [data-testid="stExpander"] details {{
+  background: {SUPERFICIE}; border: 1.5px solid {LINHA}; border-radius: 12px}}
+[data-testid="stMetric"] {{padding: 16px 20px}}
+[data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {{white-space: normal !important; overflow: visible !important}}
+[class*="st-key-quadro"] {{padding: 18px}}
+[data-testid="stAlertContainer"] {{background: {SUPERFICIE}; border: 1.5px solid {LINHA}; border-radius: 12px; color: {TEXTO}}}
+[data-testid="stCaptionContainer"] {{color: {SUAVE}; opacity: 1}}
+</style>""", unsafe_allow_html=True)
+
+
+def mostrar(nome, grafico):
+    """Desenha o gráfico com as cores e a fonte do site, sem depender do tema escolhido no menu."""
+    fonte = "Instrument Sans, sans-serif"
+    grafico = grafico.configure(background=SUPERFICIE, font=fonte).configure_view(stroke=None).configure_axis(
+        labelColor=SUAVE, titleColor=SUAVE, gridColor=LINHA, domainColor=LINHA, tickColor=LINHA,
+        labelFontSize=13, labelPadding=6, titleFontSize=13, titleFontWeight="normal").configure_legend(
+        labelColor=TEXTO, labelFontSize=13, symbolSize=110)
+    with st.container(key=f"quadro_{nome}"):
+        st.altair_chart(grafico, width="stretch", theme=None)
 
 
 @st.cache_data
@@ -27,12 +49,12 @@ def barras(tabela, valor, categoria, cor, casas, titulo, altura=34):
     """Barras horizontais com o valor escrito ao lado."""
     base = alt.Chart(tabela).transform_calculate(rotulo=br(f"datum['{valor}']", casas)).encode(
         y=alt.Y(f"{categoria}:N", sort=None, title=None, axis=alt.Axis(labelLimit=260, ticks=False, domain=False)),
-        x=alt.X(f"{valor}:Q", title=titulo, scale=alt.Scale(domain=[0, tabela[valor].max() * 1.12], nice=False),
+        x=alt.X(f"{valor}:Q", title=titulo, scale=alt.Scale(domain=[0, tabela[valor].max() * 1.2], nice=False),
                 axis=alt.Axis(grid=True, tickCount=5, labelExpr=br("datum.value"))),
         tooltip=[alt.Tooltip(f"{categoria}:N"), alt.Tooltip("rotulo:N", title=titulo)],
     )
     marcas = base.mark_bar(size=18, cornerRadiusEnd=4).encode(color=cor)
-    rotulos = base.mark_text(align="left", dx=5, fontSize=12, color=TEXTO).encode(text="rotulo:N")
+    rotulos = base.mark_text(align="left", dx=5, fontSize=13, color=TEXTO).encode(text="rotulo:N")
     return (marcas + rotulos).properties(height=alt.Step(altura))
 
 
@@ -64,8 +86,8 @@ with geral:
     st.subheader("Erro médio de cada método")
     st.caption("Em matrículas por disciplina e semestre (MAE). Quanto menor, melhor.")
     cor = alt.Color("Grupo:N", title=None, legend=alt.Legend(orient="top"),
-                    scale=alt.Scale(domain=["Referência", "Só histórico", "Com pré-requisito"], range=[CINZA, LARANJA, AZUL]))
-    st.altair_chart(barras(erros.sort_values("MAE"), "MAE", "Método", cor, 2, "Erro médio (matrículas)"), width="stretch")
+                    scale=alt.Scale(domain=["Referência", "Só histórico", "Com pré-requisito"], range=[NEUTRO, VERDE, AZUL]))
+    mostrar("erros", barras(erros.sort_values("MAE"), "MAE", "Método", cor, 2, "Erro médio (matrículas)"))
     st.write(f"Com os pré-requisitos, o erro do Random Forest cai **{c.numero((1 - com / sem) * 100, 1)}%** neste período.")
     with st.expander("Ver tabela"):
         st.dataframe(erros[["Método", "Grupo", "MAE", "WAPE"]].sort_values("MAE").style.format(
@@ -96,11 +118,14 @@ with disciplina:
         x=alt.X("Semestre:O", sort=c.eixo_semestres(dados), title=None, axis=alt.Axis(labelAngle=-45)),
         y=alt.Y("Matrículas:Q", title="Matrículas", scale=alt.Scale(zero=True), axis=alt.Axis(tickCount=5, labelExpr=br("datum.value"))),
         color=alt.Color("Série:N", title=None, sort=nomes_series, legend=alt.Legend(orient="top", labelLimit=260),
-                        scale=alt.Scale(domain=nomes_series, range=[VERDE, AZUL, LARANJA])),
+                        scale=alt.Scale(domain=nomes_series, range=[TEXTO, AZUL, VERDE])),
         tooltip=["Série:N", "Semestre:O", alt.Tooltip("rotulo:N", title="Matrículas")],
     )
+    # A comparação é tracejada, para não depender só da cor
+    linhas = base.mark_line(strokeWidth=2.5).encode(strokeDash=alt.condition(
+        alt.datum["Série"] == nome_rival, alt.value([6, 4]), alt.value([1, 0])))
     pontos = base.transform_filter("isValid(datum['Matrículas'])").mark_point(size=65, filled=True, opacity=1)
-    st.altair_chart((base.mark_line(strokeWidth=2) + pontos).properties(height=360), width="stretch")
+    mostrar("serie", (linhas + pontos).properties(height=360))
 
     if abs(erros_ela["RF_pre"] - erros_ela[rival]) < 0.05:
         st.info("Nesta disciplina, os dois métodos praticamente empatam.")
@@ -117,7 +142,7 @@ with efeito:
     st.subheader("Quanto o erro cai quando o modelo conhece os pré-requisitos")
     st.caption("Previsões divididas em 5 grupos de tamanho parecido, conforme a mudança no número de alunos "
                "nos pré-requisitos desde a última oferta. Redução do erro do Random Forest, em %.")
-    st.altair_chart(barras(faixas, "ganho_pct", "Faixa", alt.value(AZUL), 1, "Redução do erro (%)", 40), width="stretch")
+    mostrar("faixas", barras(faixas, "ganho_pct", "Faixa", alt.value(AZUL), 1, "Redução do erro (%)", 40))
     st.write(f"Quando os pré-requisitos quase não mudam, o ganho é de só **{c.numero(faixas['ganho_pct'].iloc[0], 1)}%**. "
              f"Nos outros grupos, fica entre **{c.numero(faixas['ganho_pct'].iloc[1:].min(), 1)}%** e "
              f"**{c.numero(faixas['ganho_pct'].iloc[1:].max(), 1)}%**.")
@@ -142,14 +167,14 @@ with vagas:
     b.metric("Casos em que faltou vaga: modelo", f"{c.numero(modelo['Estouro (%)'], 1)}%",
              f"+{c.numero(modelo['Estouro (%)'] - ufrn['Estouro (%)'], 1)} pontos que no plano da UFRN",
              delta_color="inverse")
-    destaque = alt.condition("datum.Plano == 'Random Forest + pré-req.'", alt.value(AZUL), alt.value(CINZA))
+    destaque = alt.condition("datum.Plano == 'Random Forest + pré-req.'", alt.value(AZUL), alt.value(NEUTRO))
     a, b = st.columns(2)
     with a:
         st.markdown("**Total de vagas faltantes**")
-        st.altair_chart(barras(planos, "Vagas faltantes", "Plano", destaque, 0, "Vagas"), width="stretch")
+        mostrar("faltantes", barras(planos, "Vagas faltantes", "Plano", destaque, 0, "Vagas"))
     with b:
         st.markdown("**Casos em que faltou vaga (%)**")
-        st.altair_chart(barras(planos, "Estouro (%)", "Plano", destaque, 1, "% das previsões"), width="stretch")
+        mostrar("estouro", barras(planos, "Estouro (%)", "Plano", destaque, 1, "% das previsões"))
     st.warning("O modelo deixa menos vagas faltando no total, mas falta vaga em mais casos. "
                "A comparação também favorece a UFRN: a matrícula real já foi limitada pelas vagas que ela abriu.")
     with st.expander("Ver tabela"):
