@@ -1,5 +1,6 @@
 # catálogos da UFRN (~48 MB): baixe com codigo/baixar_catalogo.py
 dados/catalogo/*.csv
+dados/catalogo/*.parcial
 # saída grande e regenerável
 resultados/dados_completos.csv
 __pycache__/
@@ -9,3 +10,7 @@ __pycache__/
 artigo/*.aux
 artigo/*.log
 artigo/*.out
+# texto do artigo: não vai para o repositório
+artigo/*.tex
+artigo/*.docx
+artigo/artigo_*.pdf

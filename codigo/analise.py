@@ -62,23 +62,27 @@ mech["ganho_pct"] = (1 - mech.MAE_RF_pre / mech.MAE_RF_proprio) * 100
 print(mech.round(3).to_string()); mech.to_csv(R + "mecanismo.csv")
 
 # dimensionamento de capacidade com o mesmo orcamento de vagas da UFRN em cada semestre
+# Capacidade 0 com alunos matriculados é vaga não informada pelo portal, e não falta de vaga: fica fora da simulação
+v = r[~((r.cap == 0) & (r.y > 0))].copy()
+print(f"simulação de vagas: {len(v)} previsões; {len(r) - len(v)} sem capacidade informada ficaram fora")
+out["n_capacidade"] = len(v)
 cap = []
 P = ["cap", "media_movel", "naive", "RF_proprio", "RF_pre", "GB_pre"]
 for m in P:
     if m == "cap":
-        c = r.cap.values
+        c = v.cap.values
     else:
-        k_s = r.groupby("sem").cap.transform("sum") / r.groupby("sem")[m].transform("sum")
-        c = np.round(r[m] * k_s).values
-    r[f"capplan_{m}"] = c
-    e = c - r.y.values
-    pos = r.y.values > 0
-    cap.append(dict(metodo=m, MAE=np.mean(np.abs(e)), erro_rel_mediano=np.median(np.abs(e[pos]) / r.y.values[pos]) * 100,
+        k_s = v.groupby("sem").cap.transform("sum") / v.groupby("sem")[m].transform("sum")
+        c = np.round(v[m] * k_s).values
+    v[f"capplan_{m}"] = c
+    e = c - v.y.values
+    pos = v.y.values > 0
+    cap.append(dict(metodo=m, MAE=np.mean(np.abs(e)), erro_rel_mediano=np.median(np.abs(e[pos]) / v.y.values[pos]) * 100,
                     estouro_pct=np.mean(e < 0) * 100, estouro_10=np.mean(-e >= 10) * 100,
                     vagas_faltantes=np.sum(np.clip(-e, 0, None)), vagas_ociosas=np.sum(np.clip(e, 0, None)),
-                    ocupacao=r.y.sum() / c.sum() * 100))
+                    ocupacao=v.y.sum() / c.sum() * 100))
 capt = pd.DataFrame(cap).set_index("metodo"); print(capt.round(2).to_string()); capt.to_csv(R + "capacidade.csv")
-pcc = r.groupby("comp").apply(lambda g: pd.Series({m: np.mean(np.abs(g[f"capplan_{m}"] - g.y)) for m in P}))
+pcc = v.groupby("comp").apply(lambda g: pd.Series({m: np.mean(np.abs(g[f"capplan_{m}"] - g.y)) for m in P}))
 capc = []
 for a, bb in [("RF_pre", "RF_proprio"), ("RF_pre", "cap"), ("RF_pre", "media_movel")]:
     w = stats.wilcoxon(pcc[a], pcc[bb], zero_method="zsplit"); diff = pcc[a] - pcc[bb]

@@ -9,6 +9,7 @@ e componentes-curriculares-ead.csv.
 import json
 import subprocess
 import sys
+from pathlib import Path
 from caminhos import CATALOGO
 
 PACOTE = "componentes-curriculares"
@@ -23,7 +24,7 @@ ALVOS = {  # nome final -> palavra que identifica o recurso
 def curl(url, destino=None):
     # curl em vez de requests: a cadeia TLS do portal não é aceita pelo repositório
     # de certificados padrão do Python
-    cmd = ["curl", "-sS", "-L", url] + (["-o", str(destino)] if destino else [])
+    cmd = ["curl", "-sS", "-L", "--fail", url] + (["-o", str(destino)] if destino else [])
     return subprocess.run(cmd, check=True, capture_output=destino is None, text=True).stdout
 
 
@@ -43,7 +44,13 @@ def main():
             continue
         usados.add(achado["url"])
         print(f"baixando {nome} <- {achado['url']}")
-        curl(achado["url"], destino)
+        # baixa com outro nome e só renomeia no fim: um download interrompido não passa por catálogo pronto
+        parcial = Path(f"{destino}.parcial")
+        curl(achado["url"], parcial)
+        with open(parcial, encoding="utf-8-sig") as arquivo:
+            if "id_componente" not in arquivo.readline():
+                sys.exit(f"O portal não devolveu o catálogo esperado. Baixe {nome} manualmente.")
+        parcial.replace(destino)
     return 0
 
 

@@ -25,7 +25,7 @@ Avaliação em 21.815 previsões de 3.308 componentes de graduação, com valida
 - Com o atributo, o MAE do Random Forest cai 8,0% em relação ao mesmo modelo sem ele, e 16,4% em relação à média móvel.
 - A regressão linear praticamente não muda com o atributo.
 - Sem o atributo, o Random Forest já supera a média móvel em 9,1%. O atributo amplia essa vantagem.
-- Com o mesmo total de vagas declarado pela UFRN em cada semestre, o plano baseado no Random Forest com pré-requisitos deixa 13,3% menos vagas faltantes que o plano institucional. Em compensação, tem mais componentes com estouro de capacidade (19,1% contra 14,6%).
+- Com o mesmo total de vagas declarado pela UFRN em cada semestre, o plano baseado no Random Forest com pré-requisitos deixa 10,7% menos vagas faltantes que o plano institucional. Em compensação, tem mais componentes com estouro de capacidade (18,8% contra 14,0%).
 
 A tabela completa (11 configurações) está em `resultados/tabela_metodos.csv`.
 
@@ -40,6 +40,8 @@ dados/
   demanda/     painel de matrículas por componente e semestre, 2007.1 a 2025.2 (40 CSVs)
   catalogo/    catálogos de componentes da UFRN (não versionados; ver abaixo)
 resultados/    saídas do experimento (CSV, JSON e PNG)
+interface/     tela para explorar os resultados (Streamlit)
+testes/        conferem se a tela mostra os números de resultados/
 ```
 
 | Script | O que faz | Saída |
@@ -79,11 +81,29 @@ Os três arquivos ficam fora do repositório por tamanho (45 MB só o presencial
 
 Deles o experimento usa apenas as colunas `id_componente`, `codigo`, `nome`, `unidade_responsavel` e `pre_requisito`.
 
+## Interface
+
+Tela em Streamlit para explorar os resultados. Não precisa baixar os catálogos nem refazer o experimento.
+
+```bash
+pip install -r interface/requirements.txt
+streamlit run interface/app.py
+python -m pytest testes
+```
+
+- **Visão geral:** erro dos 11 métodos, por período de teste.
+- **Por disciplina:** matrículas reais e previstas em cada semestre, com busca por código ou nome.
+- **Efeito do pré-requisito:** redução do erro conforme a mudança nos pré-requisitos.
+- **Vagas:** simulação da divisão das vagas pela previsão, comparada com o plano da UFRN.
+
+A tela mostra previsões já calculadas; não treina modelos nem prevê semestres futuros. Os testes comparam os números dela com os arquivos de `resultados/`. O arquivo `interface/nomes.csv` traz o nome das 3.308 disciplinas e foi gerado dos catálogos com `interface/gerar_nomes.py`.
+
 ## Sobre os dados
 
 - **Fonte:** portal de dados abertos da UFRN (<https://dados.ufrn.br>), conjuntos de turmas, matrículas em componentes e componentes curriculares.
 - **Painel:** cada arquivo `dados/demanda/demanda-<semestre>.csv` tem uma linha por componente ofertado, com `matriculas`, `turmas_ofertadas`, `solicitacoes`, `capacidade` (soma das vagas declaradas das turmas), nível de ensino e marcadores do semestre.
 - **Semestres tratados como ausentes:** em 2008.1, 2020.2, 2020.5, 2021.1, 2021.2, 2022.1 e 2022.2 o painel tem matrícula zero em todos os componentes, por falha na junção entre turmas e matrículas durante a coleta. O semestre 2020.1 está truncado pela suspensão das aulas. Esses oito semestres são descartados em `codigo/dados.py` (constante `INVALIDOS`), e por isso não há semestres de teste entre 2020 e 2023.
+- **Vagas não informadas:** em 145 das 21.815 previsões (2014.1 a 2015.2), o painel traz capacidade zero com alunos matriculados. Tratamos como dado ausente: elas contam no erro de previsão, mas ficam fora da simulação de vagas, que usa 21.670. Até 29/12/2026, esses casos contavam como falta de vaga da UFRN, e a redução publicada era de 13,3%.
 - **Recorte:** apenas graduação. Um semestre sem oferta é tratado como dado ausente, e o zero fica reservado para turma ofertada sem matrículas.
 
 ## Escolhas do experimento
@@ -93,7 +113,7 @@ Deles o experimento usa apenas as colunas `id_componente`, `codigo`, `nome`, `un
 - **Hiperparâmetros:** fixados antes do experimento e sem busca, para que a diferença entre configurações dependa só dos atributos.
   - RL: Ridge com α = 1
   - RF: 300 árvores, folha mínima 5, 50% dos atributos por divisão
-  - GB: 300 iterações, taxa 0,05, folha mínima 20
+  - GB: até 300 iterações, taxa 0,05, folha mínima 20. Com mais de 10 mil linhas de treino, o scikit-learn ativa a parada antecipada: em 14 dos 16 semestres de teste, o modelo parou antes das 300
 - **Estatística:**
   - Friedman com diferença crítica de Nemenyi entre as 11 configurações
   - Wilcoxon pareado por componente com correção de Holm nos contrastes planejados
