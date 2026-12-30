@@ -40,7 +40,9 @@ dados/
   demanda/     painel de matrículas por componente e semestre, 2007.1 a 2025.2 (40 CSVs)
   catalogo/    catálogos de componentes da UFRN (não versionados; ver abaixo)
 resultados/    saídas do experimento (CSV, JSON e PNG)
-interface/     tela para explorar os resultados (Streamlit)
+interface/     tela para explorar os resultados, em Python (Streamlit)
+interface-web/ a mesma tela em React, para abrir no navegador
+atualizar.bat  refaz os números da tela em React, testa e envia ao GitHub (Windows)
 testes/        conferem se a tela mostra os números de resultados/
 ```
 
@@ -83,13 +85,29 @@ Deles o experimento usa apenas as colunas `id_componente`, `codigo`, `nome`, `un
 
 ## Interface
 
-Tela em Streamlit para explorar os resultados. Não precisa baixar os catálogos nem refazer o experimento.
+Abra no navegador: <https://luciocruzmoraes.github.io/previsao-demanda-prerequisitos/>
+
+A tela tem duas versões, com os mesmos números: em React (`interface-web/`), publicada no endereço acima, e em Streamlit (`interface/`), para rodar no computador. Nenhuma precisa dos catálogos nem de refazer o experimento.
+
+Em Streamlit:
 
 ```bash
 pip install -r interface/requirements.txt
 streamlit run interface/app.py
 python -m pytest testes
 ```
+
+Em React, com o Node.js 24:
+
+```bash
+cd interface-web
+npm ci
+npm run dev
+```
+
+As contas são feitas uma vez só, em `interface/calculos.py`. O `interface-web/preparar_dados.py` grava o resultado para a tela em React, e um teste falha se os dois ficarem diferentes. A cada envio ao GitHub, a tela publicada é refeita com os resultados atuais. No Windows, o `atualizar.bat` faz tudo: refaz os números, testa, compila, mostra o que vai ser enviado e só envia depois da confirmação.
+
+As abas:
 
 - **Visão geral:** erro dos 11 métodos, por período de teste.
 - **Por disciplina:** matrículas reais e previstas em cada semestre, com busca por código ou nome.
